@@ -1,67 +1,59 @@
 #!/usr/bin/env python3
-"""Write one funny excuse for missing an important meeting.
+"""The Funniest Excuse for Missing a Meeting - make.fun bounty entry.
 
-The employee does not admit forgetting. Instead, the absence is
-reframed as a deliberate surprise audit of whether the team would
-notice one empty chair.
+Writes a single-sentence excuse (at most 20 words) to the output file
+the competition expects: /output/entry.txt, falling back to
+./output/entry.txt when /output is not writable.
 """
 
-import sys
 from pathlib import Path
 
 EXCUSE = (
-    "I didn't miss the meeting; I was running a surprise audit "
-    "to see if anyone would notice I wasn't there."
+    "I was ready, but my Wi-Fi joined the meeting first "
+    "and told everyone I was emotionally buffering."
 )
+
 MAX_WORDS = 20
-ENDINGS = (".", "!", "?")
 
 
-def validate(text):
-    """Raise ValueError unless text is one sentence of at most 20 words."""
-    problems = []
-    if not text:
-        problems.append("excuse is empty")
-    if text != text.strip():
-        problems.append("excuse has padding at an edge")
-    if "\n" in text or "\r" in text:
-        problems.append("excuse spans more than one line")
+def validate(text: str) -> int:
+    """Return the word count, raising ValueError if the excuse is invalid."""
+    if not text or text != text.strip():
+        raise ValueError("excuse must not be empty or padded")
+    if "\n" in text or "\r" in text or "\t" in text:
+        raise ValueError("excuse must be a single line")
+    if "  " in text:
+        raise ValueError("excuse must use single spaces")
+    text.encode("utf-8")  # raises if the excuse is not encodable as UTF-8
+    sentences = [part for part in text.replace("!", ".").replace("?", ".").split(".") if part.strip()]
+    if len(sentences) != 1 or not text.endswith((".", "!", "?")):
+        raise ValueError("excuse must be exactly one sentence")
     words = text.split()
     if len(words) > MAX_WORDS:
-        problems.append(f"excuse has {len(words)} words, cap is {MAX_WORDS}")
-    ending_count = sum(text.count(mark) for mark in ENDINGS)
-    if ending_count != 1:
-        problems.append("excuse must be exactly one sentence")
-    if not text.endswith(ENDINGS):
-        problems.append("excuse must end with . ! or ?")
-    if problems:
-        raise ValueError("; ".join(problems))
-    text.encode("utf-8")
-    return text
+        raise ValueError(f"excuse has {len(words)} words, max is {MAX_WORDS}")
+    return len(words)
 
 
-def destination():
-    """Prefer /output/entry.txt, falling back to ./output/entry.txt."""
-    sandbox = Path("/output")
+def output_path() -> Path:
+    preferred = Path("/output")
     try:
-        sandbox.mkdir(parents=True, exist_ok=True)
-        probe = sandbox / ".write-probe"
+        preferred.mkdir(parents=True, exist_ok=True)
+        probe = preferred / ".write-test"
         probe.write_text("ok", encoding="utf-8")
         probe.unlink()
-        return sandbox / "entry.txt"
+        return preferred / "entry.txt"
     except OSError:
-        local = Path.cwd() / "output"
-        local.mkdir(parents=True, exist_ok=True)
-        return local / "entry.txt"
+        fallback = Path("output")
+        fallback.mkdir(parents=True, exist_ok=True)
+        return fallback / "entry.txt"
 
 
-def run():
-    excuse = validate(EXCUSE)
-    target = destination()
-    target.write_text(excuse, encoding="utf-8")
-    print(f"excuse saved ({len(excuse.split())} words) -> {target}")
-    return 0
+def main() -> None:
+    count = validate(EXCUSE)
+    path = output_path()
+    path.write_text(EXCUSE, encoding="utf-8")
+    print(f"excuse saved ({count} words) -> {path}")
 
 
 if __name__ == "__main__":
-    sys.exit(run())
+    main()
